@@ -53,6 +53,9 @@ class KodForge(Forge):
                     f.write(json.dumps({"id": t["id"], "status": v["status"], "output": o[0]}) + "\n")
             k = sum(res[exam]["pass"])
             self.log(f"[{name}] {exam}: {k}/{len(tasks)} = {100 * k / len(tasks):.1f}%  {res[exam]['status']}")
+            # Per-problem pass/fail as one string: on Colab the log goes into the cell output, which is autosaved
+            # with the notebook, so the paired tests can be redone even if the VM dies before results are copied off.
+            self.log(f"[{name}] {exam} passbits {''.join(map(str, res[exam]['pass']))}")
         del mdl
         torch.cuda.empty_cache()
         self.state["results"][name] = res

@@ -318,6 +318,26 @@ not shown (candidates: self-distillation sharpening, style/format consistency th
 Raw files for seed 1 stayed on the Colab VM (the browser blocked the second automatic download); the numbers above
 were computed there with the same paired test.
 
+## Run D (2026-12-12): incomplete, H10 not yet tested
+
+0.5B through the T4 backend, seed 0, same Colab VM as Result C. Colab disconnected the runtime ("due to inactivity
+or reaching its maximum duration") during the round-3 exam, after the VM had been up about 2.5 hours, and then
+refused a new GPU ("usage limits"). Only per-round scores survived, from the notebook's cell output:
+
+| 0.5B, T4 backend | MBPP-test | HumanEval |
+|---|---|---|
+| base | 32.4% | 58.5% |
+| round 1, unverified | 30.8% | 61.6% |
+| round 1 | 34.8% | 61.0% |
+| round 2 | 35.8% | 59.8% |
+| round 3 | lost | lost |
+
+No paired tests are possible without per-problem results, so **H10 is untested** and stays pre-registered as
+written. The base scores are close to the local backend's (32.8% / 57.3%), so the backend barely changes the
+starting point. The run will be repeated when the Colab quota resets. Since this failure, every exam also logs its
+per-problem pass/fail string, so the cell output (autosaved with the notebook in Drive) is enough to redo the
+paired tests even if the VM dies.
+
 ## Scaling up (free, one account per platform)
 
 `notebooks/forge_portable.ipynb` runs one 1.5B experiment on your own Colab T4 (`python -m ouroboros.forge.portable`
