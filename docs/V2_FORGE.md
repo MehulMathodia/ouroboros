@@ -216,6 +216,26 @@ fallback" silently spills overflow to system RAM. To test: watch `nvidia-smi` me
 "CUDA - Sysmem Fallback Policy: Prefer No Sysmem Fallback" for python.exe (NVIDIA Control Panel), which turns a
 silent slowdown into an out-of-memory error.
 
+## Pre-registered: next two experiments (written 2026-12-11 23:29 IST, committed to git BEFORE either run started)
+
+**A. Does the effect scale, and does a bigger model transfer?** Run `colab_mbpp_Qwen2.5-Coder-1.5B-Instruct_s0`:
+Qwen2.5-Coder-**1.5B**-Instruct, the pilot's protocol (MBPP practice 464 × k = 8, 3 rounds, unverified ablation at
+round 1, training from the base model each round), on a free Colab T4 with the T4 backend (`model_t4.py`: vLLM fp16
+sampling, fp16 LoRA training). One seed.
+- **H3 (in-distribution):** round 3 vs base on MBPP-test: net gain > 0 and one-sided exact McNemar p < 0.05.
+- **H4 (transfer):** round 3 vs base on HumanEval: net gain > 0 and one-sided p < 0.05.
+- **H5 (verifier):** round-1 verified passes more MBPP-test problems than round-1 unverified.
+- Decision: one seed, so a pass is reported as "suggestive at 1.5B", never "replicated". Absolute scores are not
+  comparable with the 0.5B runs (different model and backend); only the paired comparisons within the run count.
+
+**B. Second seed for v2.1.** Run `kod_s1`: the exact kod_s0 protocol, seed 1, same practice pool and held-out set
+(the split is fixed by seed 0). Local GPU.
+- **H6 (primary, fresh seed only):** round 3 vs base on KodCode held-out: net gain > 0 and one-sided p < 0.05.
+- **H7 (transfer):** round 3 vs base on HumanEval, and on MBPP-test: one-sided p < 0.05 for either counts as
+  transfer *only* if the same exam also has a positive net gain in kod_s0.
+- Secondary, both seeds: combined one-sided p = 2 × min(p_s0, p_s1) (valid under dependence; Fisher is not, see
+  above). kod_s0 is already known, so only H6/H7 on the fresh seed are confirmatory.
+
 ## Scaling up (free, one account per platform)
 
 `notebooks/forge_portable.ipynb` runs one 1.5B experiment on your own Colab T4 (`python -m ouroboros.forge.portable`
