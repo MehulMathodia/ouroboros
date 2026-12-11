@@ -1,0 +1,131 @@
+# Ouroboros configuration. Every key is optional; defaults live in ouroboros/config.py.
+# A run snapshots this file at creation (runs/<name>/config.json) so splits stay fixed when you resume.
+
+[llm.solver]                     # the model the agent's solve() uses
+provider = "ollama"
+base_url = "http://localhost:11434"
+model = "qwen2.5-coder:7b"
+num_ctx = 8192
+
+[llm.meta]                       # the model the agent's improve() uses to rewrite itself
+provider = "ollama"
+base_url = "http://localhost:11434"
+model = "qwen2.5-coder:7b"
+num_ctx = 8192
+# Free, much stronger self-modifier: any OpenAI-compatible endpoint, e.g.
+# provider = "openai"
+# base_url = "https://api.cerebras.ai/v1"      # or https://api.groq.com/openai/v1
+# model = "qwen-3-32b"
+# api_key_env = "CEREBRAS_API_KEY"             # read from the environment, never stored here
+
+[tasks]
+selection_size = 60
+screen_size = 15
+test_size = 150
+
+[eval]
+parallel = 4
+task_timeout_s = 240
+
+[evolve]
+screen_margin = 0.15
+test_trigger_margin = 0.03
+levelup_p = 0.05
+
+# ---------------- v1: the autonomous agent ----------------
+[mind]
+research_model = "gemini-3-flash-preview"   # Google-Search-grounded research calls
+practice_steps = 30
+exam_steps = 16
+exam_every = 4
+controls_wanted = 4  # control exams (memory wiped) to measure the no-learning baseline; one runs after each exam
+
+# Limits: arbitrary numbers that used to be hardcoded. Change freely; the agent's prompt and tool descriptions are
+# generated from these values, so what it is told always matches what is enforced.
+[mind.limits]
+run_python_timeout_s = 300       # default per run_python call
+run_python_max_timeout_s = 900   # the most the agent may ask for
+output_chars = 8000              # run_python output is clipped to this (keeps the context small)
+download_max_mb = 300
+notes_chars = 6000               # notes.md, the agent's self-written manual (shown in every prompt)
+digest_lessons = 25              # lessons shown in each prompt
+digest_episodes = 8              # recent episode summaries shown in each prompt
+
+# Security switches. All false = the sandbox as tested. These protect YOUR machine and keys, so read before
+# turning one on (guide, section 6):
+#   sandbox_network:    agent code may open sockets directly. The outbound API-key check only covers the harness
+#                       tools, so a prompt-injected agent could send anything it can read to anywhere.
+#   sandbox_subprocess: agent code may start programs. Child processes do NOT inherit the audit hook, so they run
+#                       with your full user rights (the price of n_jobs=1 today).
+#   allow_private_ips:  fetch_url/download may reach your router, LAN devices and localhost services.
+[mind.security]
+sandbox_network = false
+sandbox_subprocess = false
+allow_private_ips = false
+
+# Exams always use this single model (no fallback: if it is out of quota the agent sleeps), so exam-to-exam
+# changes measure the agent's own skills/notes/lessons rather than model switching.
+[[mind.exam_brain]]
+name = "exam-gemma-4-31b"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "gemma-4-31b-it"
+api_key_env = "GEMINI_API_KEY"
+min_interval_s = 3
+tpm = 16000          # free tier: 16k input tokens/min (14,400 requests/day). Requests are trimmed and paced to fit.
+
+# Practice brain providers, tried in order. Each Gemini-API model has its own free daily quota, so the chain
+# multiplies capacity. Quality drops down the chain; the report records which model answered each exam.
+
+[[mind.brain]]
+name = "gemini-3.8-flash"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "gemini-3.8-flash"
+api_key_env = "GEMINI_API_KEY"
+min_interval_s = 7
+
+[[mind.brain]]
+name = "gemini-3.7-flash"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "gemini-3.7-flash"
+api_key_env = "GEMINI_API_KEY"
+min_interval_s = 7
+
+[[mind.brain]]
+name = "gemini-3.6-flash"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "gemini-3.6-flash"
+api_key_env = "GEMINI_API_KEY"
+min_interval_s = 7
+
+[[mind.brain]]
+name = "gemini-3-flash"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "gemini-3-flash-preview"
+api_key_env = "GEMINI_API_KEY"
+min_interval_s = 7
+
+# Gemma: 14,400 requests/day free, so it carries practice once the ~20/day flash quotas are spent. It is also the
+# exam model, so the skills and notes it writes are written by the model that has to use them. Exams and practice
+# never run at the same time, so they don't compete for its per-minute budget.
+[[mind.brain]]
+name = "gemma-4-31b"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "gemma-4-31b-it"
+api_key_env = "GEMINI_API_KEY"
+min_interval_s = 3
+tpm = 16000
+
+[[mind.brain]]
+name = "gemini-3.5-flash-lite"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "gemini-3.5-flash-lite"
+api_key_env = "GEMINI_API_KEY"
+min_interval_s = 7
+
+[[mind.brain]]
+name = "groq-gpt-oss-120b"   # last resort; free tier caps at 8k tokens/min so large contexts won't fit
+base_url = "https://api.groq.com/openai/v1"
+model = "openai/gpt-oss-120b"
+api_key_env = "GROQ_API_KEY"
+min_interval_s = 3
+tpm = 8000

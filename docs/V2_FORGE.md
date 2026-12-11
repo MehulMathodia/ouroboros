@@ -1,0 +1,247 @@
+# Ouroboros v2: the forge (a model that trains itself on its own verified work)
+
+v1 improved only its *notes*; the model underneath never changed. v2 changes the model's **weights**. A small
+open model practices, a verifier keeps only its correct solutions, the model is fine-tuned on them, and the
+improved model practices again. This is the core loop behind self-improving reasoning models (STaR, ReST-EM,
+expert iteration), run at a scale your laptop can afford.
+
+## The idea in one picture
+
+```
+            +--------------------------------------------------------------+
+            |                                                              |
+            v                                                              |
+   model M_t --sample k=8 solutions per practice problem--> 3,712 attempts |
+                                                              |            |
+                                     verifier (sandbox, ALL tests)          |
+                                                              |            |
+                                  keep correct ones (<=4 unique/problem)    |
+                                                              |            |
+                          LoRA fine-tune the BASE model on them --> M_t+1 --+
+                                                              |
+                         exam: greedy pass@1 on 664 problems never trained on
+```
+
+Why it can work: sampling 8 times finds correct solutions to problems the model usually gets wrong with one
+attempt. Training on those makes the right answer more likely on the first try. That is *amortizing search into
+weights*. The verifier is what makes it trustworthy: the model never learns from its own wrong answers.
+
+## Why a verifier is the whole game
+
+v1 showed that measuring improvement is the hard part. Code has a property most domains lack: **a perfect, free,
+unlimited judge.** Run the program and check the tests. AlphaZero had the same thing (game rules), and it's why
+self-improvement works in games, math and code before anywhere else.
+
+Our verifier (`forge/verify.py`):
+- runs each program in a fresh Python with a timeout and the same audit-hook allowlist as the v1 sandbox;
+- counts a solution as correct only if **all** tests pass. The model sees one test, the verifier checks three,
+  so hardcoding the visible answer fails;
+- was validated before use: all 464 practice reference solutions and all 164 HumanEval references pass. It
+  blocks reading the answer file and kills infinite loops.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `forge/data.py` | MBPP practice pool (task 511–974, 464 problems), MBPP exam (11–510, 500), HumanEval exam (164). Prompts and the program the verifier runs |
+| `forge/verify.py` | Sandboxed parallel test runner; `extract_code()` (the same for every model, so format quirks don't decide comparisons) |
+| `forge/model.py` | Load model (+LoRA), batched sampling, LoRA training (loss on response tokens only) |
+| `forge/loop.py` | The loop, the ablation, paired statistics, REPORT.md |
+
+Run: `.forge-venv\Scripts\python -m ouroboros.forge --run pilot`. Output: `runs/forge/pilot/REPORT.md`, plus every
+sample and exam answer as JSONL.
+
+## How the result is kept honest
+
+1. **Held-out exams.** The model trains only on MBPP 511–974. It's examined on MBPP 11–510 and on HumanEval, a
+   different benchmark, to check that gains transfer.
+2. **Paired comparison.** Every exam problem is compared between the new model and the base model:
+   "fixed" (fail→pass) and "broken" (pass→fail). An exact McNemar test gives a p-value. This is far more
+   sensitive than comparing two percentages, because it removes problem-difficulty noise.
+3. **Ablation: the verifier vs. "just fine-tuning on yourself".** In round 1 we also train on the same number of
+   *unverified* samples. If that helps as much, the gain is not from learning correct programs.
+4. **Failure categories.** Each failure is labelled `wrong_name`, `syntax_error`, `wrong_answer`,
+   `runtime_error` or `timeout`. Fine-tuning can raise scores just by teaching the model to name the function as
+   the test expects. That's format learning, and the table exposes it.
+5. **Training from the base model each round** (ReST-EM style), so errors don't compound through a chain of
+   fine-tunes.
+
+## What can go wrong (look for these in the results)
+
+- **Format learning masquerading as skill.** Watch `wrong_name` shrink while `wrong_answer` stays flat.
+- **Plateau.** Published results usually gain most in round 1–2, then flatten as the model only re-learns
+  problems it could already solve sometimes.
+- **Collapse / narrowing.** Training only on its own outputs can reduce diversity, so later rounds solve fewer
+  practice problems at least once.
+- **Contamination.** MBPP and HumanEval are public; the base model may have seen them. This inflates absolute
+  scores, not the paired improvement.
+- **Seed noise.** One training seed per round. A small gain could flip with another seed. Repeat with 2–3 seeds
+  before claiming anything.
+
+## Pilot result (2026-12-10, run `pilot`, Qwen2.5-Coder-0.5B-Instruct, local RTX 5060, about 2.3 hours)
+
+| Model | MBPP-test (500) | vs base (paired) | HumanEval (164) | vs base (paired) |
+|---|---|---|---|---|
+| base | 32.8% | - | 57.3% | - |
+| round 1, **unverified** (ablation) | 32.8% | +25 / −25, p = 1.00 | 55.5% | +8 / −11, p = 0.65 |
+| round 1 | 34.6% | +31 / −22, p = 0.27 | 59.1% | +11 / −8, p = 0.65 |
+| round 2 | 35.6% | +45 / −31, p = 0.14 | 58.5% | +13 / −11, p = 0.84 |
+| round 3 | **37.0%** | **+50 / −29, p = 0.024** | 56.7% | +13 / −14, p = 1.00 |
+
+Practice problems solved at least once: 273 → 282 → 287 of 464 (newly solved per round: +9, then +5).
+
+**What this shows**
+- On the MBPP exam, the model's own weights got better: +4.2 points after 3 rounds, rising every round.
+  Training on *unverified* samples gave exactly zero. The verifier is the ingredient that makes it work.
+- The gain is real programming, not format. `wrong_name` and `syntax_error` were rare from the start.
+
+**What it does not show**
+- **No transfer.** HumanEval stayed flat (57.3% → 56.7%). The model got better at MBPP-style problems, the
+  distribution it practiced on, not at programming in general.
+- **Not conclusive.** p = 0.024 is one of 8 tests run on these results. After a multiple-comparison correction
+  (Bonferroni, 8 tests: threshold about 0.006) it is not significant. The steady round-by-round rise is more
+  convincing than any single p-value, but it's still one training seed.
+- **Plateauing.** Newly solved practice problems shrank (+9, +5), the usual pattern for this method.
+
+**To make it conclusive:** 3 training seeds per round; a larger model (1.5B–3B on a Kaggle T4); a broader practice
+pool than MBPP, so transfer has a chance; and the success criterion written down **before** the run, e.g. "MBPP
+gain with p < 0.01 across seeds and HumanEval not worse".
+
+## Pre-registered replication (written 2026-12-10 22:30, BEFORE seeds 1 and 2 were run)
+
+The pilot (seed 0) generated the hypothesis, so it doesn't count as confirmation. Two fresh runs repeat the
+**exact same protocol** with seeds 1 and 2 (`runs/forge/rep_s1`, `runs/forge/rep_s2`). Different seeds mean
+different practice samples, training order and LoRA initialization. Base-model exams are greedy, so they're
+identical across seeds.
+
+**Primary hypothesis (H1): verified self-training improves the in-distribution exam.**
+Holds only if BOTH:
+1. In each fresh seed, the round-3 model has a positive net paired gain over base on MBPP-test
+   (fixed > broken); and
+2. Fisher's method combining the two seeds' one-sided McNemar p-values gives **p < 0.05**.
+
+**Secondary hypothesis (H2): the verifier is the active ingredient.**
+In both fresh seeds, round-1 verified beats round-1 unverified on MBPP-test (more problems passed).
+
+**Exploratory (no claim either way):** HumanEval change; practice coverage per round; failure categories.
+
+**Decision rule, fixed in advance:**
+- H1 holds → "replicated: verified self-training improved a 0.5B model's own weights on in-distribution coding
+  problems (MBPP), across seeds."
+- H1 fails → "not replicated: the pilot's gain is not distinguishable from seed noise."
+- Either way, HumanEval transfer is reported, not claimed.
+
+Results go in `runs/forge/SUMMARY.md` (`python -m ouroboros.forge.summary`).
+
+## Replication result (2026-12-11): H1 and H2 hold
+
+| Seed | MBPP-test, base → round 3 | fixed / broken | one-sided p | Round 1: verified vs unverified (MBPP passes) | HumanEval, base → round 3 |
+|---|---|---|---|---|---|
+| rep_s1 (1) | 32.8% → 36.6% | 48 / 29 | 0.020 | 174 vs 161 | 57.3% → 58.5% |
+| rep_s2 (2) | 32.8% → 37.2% | 45 / 23 | 0.005 | 185 vs 164 | 57.3% → 56.1% |
+| pilot (0), not part of the test | 32.8% → 37.0% | 50 / 29 | 0.012 | 173 vs 164 | 57.3% → 56.7% |
+
+Fisher's method over the two fresh seeds: p = 0.001. By the rule fixed in advance: **replicated: verified
+self-training improved a 0.5B model's own weights on in-distribution coding problems (MBPP), across seeds.**
+
+**What it shows:** in all 3 seeds, training on its own *verified* solutions raised the model's MBPP-test score by
+3.8 to 4.4 points, and training on the same number of *unverified* samples did not (round 1: −0.6 to 0 points).
+
+**What it does not show, or shows only weakly**
+- **The Fisher p overstates the evidence.** Fisher's method assumes independent p-values. Both seeds are compared
+  with the same base-model answers on the same 500 problems, so they aren't fully independent. A combination that
+  is valid under any dependence (Bonferroni: 2 × the smaller p) gives **p = 0.010**, still below 0.05. Each seed is
+  also below 0.05 on its own. Quote 0.010, not 0.001.
+- **No transfer.** HumanEval is flat in all 3 seeds (56.1–58.5% vs 57.3%). The model got better at MBPP-style
+  problems, not at programming in general. That is what v2.1 tests.
+- **"Rises every round" did not replicate.** rep_s2 went 37.0% → 34.4% → 37.2%: most of its gain came in round 1.
+  Round-to-round noise is about ±2 points, so rounds 2–3 add little that can be distinguished from noise.
+- **H2 is weaker than H1.** Its pre-registered rule was only "more problems passed". An exploratory paired test of
+  round-1 verified vs unverified gives one-sided p = 0.13 (pilot), 0.043 (rep_s1) and 0.003 (rep_s2): the right
+  direction every time, but convincing in one seed only.
+- **Modest effect, small model:** 33% → 37% on one benchmark family. MBPP is public, so contamination may inflate
+  absolute scores (not the paired gain, which compares the same model before and after).
+- **The pre-registration is self-attested.** The project has no git history, so nothing timestamps the hypotheses
+  independently of the results. Before the next pre-registration: `git init` and commit the hypotheses first.
+
+## v2.1: broad practice, to test transfer (queued after the replication)
+
+The pilot improved MBPP but not HumanEval. The obvious suspect: every practice problem was MBPP-style. v2.1 keeps
+everything else fixed and swaps the practice pool for **992 varied KodCode problems** (LeetCode, Codeforces, APPS,
+TACO, algorithms, data structures, ...; `forge/kodcode.py`, `forge/loop_kod.py`):
+
+- **Standard library only** (9,661 of 10,000), like MBPP.
+- **Decontaminated:** 230 problems dropped for sharing ≥ 50% of an exam problem's word 5-grams with MBPP-test or
+  HumanEval. Without this, a "transfer" gain could just be exam questions leaking in through the practice pool.
+- **Checked with real pytest** in the same sandbox. Validated on all 1,300 selected problems: 1,290 reference
+  solutions pass, and the 10 whose own reference fails are excluded.
+- **Three exams:** MBPP-test and HumanEval (both now out-of-distribution) plus 298 held-out KodCode problems
+  (in-distribution).
+- k = 4 samples per problem (992 × 4 ≈ 4,000 attempts, the same budget as the pilot's 464 × 8).
+
+What would count as transfer: HumanEval and MBPP rise along with KodCode-held-out. If only KodCode-held-out rises,
+self-training learns its practice distribution and nothing broader.
+
+Two engineering lessons from building it, both added to the guide's bug table:
+- **Windows 8.3 short paths.** The temp folder came back as `C:\Users\MEHULM~1\...` while pytest opened files
+  under the long name, so the sandbox's "is this inside the workspace?" string check failed for every file. Fix:
+  compare `os.path.realpath()` of both.
+- **Dataset quirks.** About 15% of KodCode test files assume the function is already in scope and skip
+  `from solution import ...`. Validating reference solutions first caught it, as it caught MBPP's broken references.
+
+## v2.1 result (2026-12-11, one seed, exploratory): no transfer
+
+| Exam | base | round 1, unverified | round 1 | round 2 | round 3 (vs base, paired) |
+|---|---|---|---|---|---|
+| KodCode held-out (298, practice distribution) | 41.6% | 38.9% | 44.6% | 47.0% | 45.6% (+33/−21, p = 0.13) |
+| MBPP-test (500) | 32.8% | 32.4% | 33.4% | 32.8% | 33.2% (+33/−31, p = 0.90) |
+| HumanEval (164) | 57.3% | 52.4% | 58.5% | 59.1% | 56.7% (+12/−13, p = 1.00) |
+
+Practice problems solved at least once: 531 → 567 → 607 of 992 (sample pass rate 33% → 40% → 45%).
+
+**Reading, by the criterion written before the run** ("if only KodCode-held-out rises, self-training learns its
+practice distribution and nothing broader"): that is what happened, and even the KodCode gain is not significant at
+round 3. Round 2's p = 0.04 is the best of three uncorrected looks, so it doesn't count.
+
+**Together with the MBPP replication:** at 0.5B, verified self-training improves the distribution it practices on
+(MBPP, 3 of 3 seeds; KodCode, a similar ~4-point trend but n.s. with 298 problems), and nothing measurably
+transfers to other benchmarks, whether the practice pool is narrow (MBPP) or broad (KodCode).
+
+**Not shown:** one seed only; a bigger model (1.5B+) might transfer where 0.5B doesn't; the held-out KodCode set
+is small (298), so a real 3-4 point gain needs more problems or seeds to detect.
+
+**An unexplained cost:** round-2/3 training ran about 2.7× slower than round 1, even on AC after the relaunch.
+Untested hypothesis: in the daytime, desktop apps held ~2.6 GB of the 8 GB of VRAM, and Windows' CUDA "sysmem
+fallback" silently spills overflow to system RAM. To test: watch `nvidia-smi` memory during training, or set
+"CUDA - Sysmem Fallback Policy: Prefer No Sysmem Fallback" for python.exe (NVIDIA Control Panel), which turns a
+silent slowdown into an out-of-memory error.
+
+## Scaling up (free, one account per platform)
+
+`notebooks/forge_portable.ipynb` runs one 1.5B experiment on your own Colab T4 (`python -m ouroboros.forge.portable`
+rebuilds it from the current code). Its vLLM path has **not yet run on a real T4**. A code review on 2026-12-11 found
+and fixed two bugs it would have hit: merged models were saved under `runs/`, which the notebook links to Google
+Drive (about 12 GB per run, against Drive's 15 GB free tier), and vLLM could refuse to start after a training step
+because the training process still held GPU memory. A CPU test with a stand-in for vLLM checked the plumbing; a
+merge of a real adapter matched the unmerged model (max logit difference 0.010). Run it with `SMOKE = True` first.
+
+The local pilot uses a 0.5B model on your 8GB GPU. To scale:
+- A Kaggle T4 (16GB) fits a 1.5B–3B model with LoRA, and vLLM (Linux) samples about 10× faster than
+  HF `generate`.
+- Package `ouroboros/forge` as a Kaggle dataset, push a script with `kaggle kernels push`, pull results with
+  `kaggle kernels output`. One run of 3 rounds fits well within one account's 30 GPU-hours per week.
+
+## Where this sits toward the "Slave" north star
+
+This is the first piece of Ouroboros that changes its own intelligence rather than its notes. It's still far
+from open-ended self-improvement: it needs a verifier, the gains plateau, and it only learns what its own sampling
+can find. The next steps toward something more open-ended are known research directions:
+
+1. **Let the model propose its own practice problems** (Absolute Zero, 2025): it writes programs and inputs; the
+   executor computes outputs, so labels are free and unlimited.
+2. **Curriculum:** practice on problems solved sometimes, not always or never. That's where learning happens.
+3. **Connect v1 and v2:** the autonomous agent decides what the forge should train on next.
+
+Reading: *STaR* (Zelikman et al., 2022); *Beyond Human Data: Scaling Self-Training for Problem-Solving with
+Language Models* (ReST-EM, Singh et al., 2023); *Absolute Zero* (Zhao et al., 2025); *Program Synthesis with
+Large Language Models* (the MBPP paper, Austin et al., 2021).

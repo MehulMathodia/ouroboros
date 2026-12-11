@@ -1,0 +1,10 @@
+runs/
+data/
+__pycache__/
+*.pyc
+STOP
+.env
+.agent-venv/
+.baseline-venv/
+.forge-venv/
+.kaggle-cfg/
