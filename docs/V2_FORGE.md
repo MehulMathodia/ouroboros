@@ -287,6 +287,37 @@ T4 backend as Result A (vLLM fp16 sampling, fp16 training), seed 0.
   backend (or fp16 training) can produce transfer at 0.5B too, and "scale causes transfer" is not supported.
 - Also reported (no claim): MBPP gain at 0.5B on this backend, for comparison with the local 0.5B runs.
 
+## Result C (2026-12-12): the 1.5B result replicates, but the verifier is not what makes it transfer
+
+Run `colab_mbpp_Qwen2.5-Coder-1.5B-Instruct_s1` (seed 1), Colab T4, 20:10–21:34 UTC. A first attempt died when the
+Colab session was reset at 19:55 (no Drive persistence, so nothing survived); it was restarted from scratch. Base
+exams are identical to Result A's (greedy decoding), as expected.
+
+| Seed 1 | MBPP-test (500) | vs base, one-sided p | HumanEval (164) | vs base, one-sided p |
+|---|---|---|---|---|
+| base | 51.4% | - | 69.5% | - |
+| round 1, unverified | 50.8% | +17 / −20, p = 0.74 | 75.0% | **+9 / −0, p = 0.002** |
+| round 1 | 53.0% | +22 / −14, p = 0.12 | 75.0% | +10 / −1, p = 0.006 |
+| round 2 | 54.8% | +30 / −13, p = 0.007 | 77.4% | +14 / −1, p = 0.0005 |
+| round 3 | **55.0%** | **+33 / −15, p = 0.007** | **76.2%** | **+14 / −3, p = 0.006** |
+
+**Pre-registered verdicts** (2 × min p over seeds 0 and 1): **H8 holds** (MBPP, combined p = 0.007); **H9 holds**
+(HumanEval, combined p = 0.003). By the rule written in advance: **replicated across 2 seeds at 1.5B.**
+
+**What the ablation adds, and it changes the story:** the *unverified* round-1 model also improved on HumanEval in
+both seeds (+8 / −3 in seed 0, +9 / −0 in seed 1), about as much as the verified one (+10 / −0, +10 / −1). So the
+transfer to HumanEval does not need the verifier: fine-tuning the 1.5B model on its own MBPP-style outputs, right
+or wrong, makes it better at HumanEval. The verifier's measurable advantage is on MBPP itself, and it is small
+(round 1, verified vs unverified: 263 vs 255 and 265 vs 254 problems, p = 0.10 and 0.06).
+
+**Honest one-line summary:** at 1.5B, self-training on its own solutions reliably improves both the practice
+distribution (+3.6 to +3.8 points) and an unseen benchmark (+6.7 points), in 2 of 2 seeds; the verifier helps
+in-distribution a little, and the transfer happens with or without it. *Why* unverified self-training transfers is
+not shown (candidates: self-distillation sharpening, style/format consistency the fixed-problem check didn't catch).
+
+Raw files for seed 1 stayed on the Colab VM (the browser blocked the second automatic download); the numbers above
+were computed there with the same paired test.
+
 ## Scaling up (free, one account per platform)
 
 `notebooks/forge_portable.ipynb` runs one 1.5B experiment on your own Colab T4 (`python -m ouroboros.forge.portable`
