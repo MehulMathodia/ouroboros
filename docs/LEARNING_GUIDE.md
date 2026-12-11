@@ -641,6 +641,11 @@ p = 0.010, dependence-robust), the unverified ablation +0, HumanEval flat. Detai
 no transfer either: MBPP 32.8% → 33.2%, HumanEval 57.3% → 56.7%, and its own held-out set 41.6% → 45.6% (p = 0.13).
 At this scale, self-training improves the distribution it practices on, and nothing else measurably.
 
+**1.5B on a free Colab T4 (2026-12-12, one seed, pre-registered and committed to git before the run):** MBPP
+51.4% → 55.2% (p = 0.003) and HumanEval 69.5% → 76.2% (+12 / −1, p = 0.002). The fixed HumanEval problems were
+wrong answers before, not format errors. This is the first transfer signal, but it is one seed, and the bigger
+model also ran on a different backend, so "scale causes transfer" is a hypothesis for the next runs, not a finding.
+
 **What is real**
 - An agent that chooses its own goals and works unattended for hours: 25 episodes, 12 tested skills, 25+
   lessons, its own notes.

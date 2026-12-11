@@ -236,6 +236,39 @@ sampling, fp16 LoRA training). One seed.
 - Secondary, both seeds: combined one-sided p = 2 × min(p_s0, p_s1) (valid under dependence; Fisher is not, see
   above). kod_s0 is already known, so only H6/H7 on the fresh seed are confirmatory.
 
+## Result A (2026-12-12): at 1.5B, a gain that transfers (one seed, pre-registered)
+
+Run `colab_mbpp_Qwen2.5-Coder-1.5B-Instruct_s0` on a free Colab T4, 18:05–19:32 UTC (87 minutes). Results:
+`runs/forge/colab_15b/`.
+
+| Model | MBPP-test (500) | vs base: fixed / broken, one-sided p | HumanEval (164) | vs base, one-sided p |
+|---|---|---|---|---|
+| base | 51.4% | - | 69.5% | - |
+| round 1, unverified | 51.0% | +15 / −17, p = 0.70 | 72.6% | +8 / −3, p = 0.11 |
+| round 1 | 52.6% | +18 / −12, p = 0.18 | 75.6% | +10 / −0, p = 0.001 |
+| round 2 | 54.0% | +28 / −15, p = 0.033 | 75.6% | +13 / −3, p = 0.011 |
+| round 3 | **55.2%** | **+32 / −13, p = 0.003** | **76.2%** | **+12 / −1, p = 0.002** |
+
+**Pre-registered verdicts:** H3 (MBPP) holds; H4 (HumanEval transfer) holds; H5 (verified beats unverified at round
+1 on MBPP) holds by its rule, 263 vs 255 passes, but weakly (exploratory paired p = 0.10). Both H3 and H4 also pass
+a correction for two tests (threshold 0.025). By the rule written in advance: **suggestive at 1.5B, not replicated.**
+
+**Is the HumanEval gain real programming or format?** Checked on the 12 problems that went from fail to pass: 11 were
+`wrong_answer` before and 1 `runtime_error`. Output length and structure didn't change (no new prints, asserts or
+`__main__` blocks). In the example inspected (HumanEval/6), the base model forgot the last group of the input and the
+round-3 model handles it. It looks like better logic, not format.
+
+**What it does not show**
+- **One seed.** The 0.5B pilot also looked convincing after one seed; its replication then held for MBPP but showed
+  the round-by-round pattern was noise. The next run should be 1.5B with seed 1.
+- **Scale vs. backend is confounded.** The 1.5B run used the T4 backend (vLLM fp16 sampling, fp16 training); the
+  0.5B runs used the local one (HF generate, bf16). "Transfer appears at 1.5B" could partly be "transfer appears
+  with this backend". A clean test: run 0.5B through the T4 backend once.
+- **Part of the HumanEval gain may not need the verifier.** The unverified ablation also rose on HumanEval
+  (+8 / −3, not significant); verified vs unverified at round 1 on HumanEval: +8/−3, one-sided p = 0.11.
+- **Small numbers.** +12 / −1 is 13 discordant problems out of 164. The p-value is exact, but the size of the gain
+  (+6.7 points) is uncertain; a second seed would narrow it.
+
 ## Scaling up (free, one account per platform)
 
 `notebooks/forge_portable.ipynb` runs one 1.5B experiment on your own Colab T4 (`python -m ouroboros.forge.portable`

@@ -13,7 +13,9 @@ statistics and an unverified-training ablation. Run it with `.forge-venv\Scripts
 **Result (pre-registered replication, 2026-12-11):** in 3 of 3 seeds, a 0.5B model's MBPP-test score rose 3.8–4.4
 points (32.8% → 36.6–37.2%; p = 0.010 combined, dependence-robust). Training on unverified samples gave nothing.
 HumanEval did not move. v2.1 practiced on 992 varied KodCode problems instead: still no transfer to MBPP or
-HumanEval (one seed). Long GPU queues run detached via
+HumanEval (one seed).
+**At 1.5B (Colab T4, one seed, pre-registered):** MBPP 51.4% → 55.2% (p = 0.003) *and* HumanEval 69.5% → 76.2%
+(p = 0.002): the first sign of transfer. Suggestive, not replicated; scale and backend are confounded (V2_FORGE.md). Long GPU queues run detached via
 `scripts/gpu_chain.ps1` (see its header for start and stop).
 
 ## v1: the autonomous agent (`python -m ouroboros live`)
