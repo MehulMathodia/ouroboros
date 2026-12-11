@@ -269,6 +269,24 @@ round-3 model handles it. It looks like better logic, not format.
 - **Small numbers.** +12 / −1 is 13 discordant problems out of 164. The p-value is exact, but the size of the gain
   (+6.7 points) is uncertain; a second seed would narrow it.
 
+## Pre-registered: replication and confound check (written 2026-12-12 01:09 IST, committed before either run)
+
+**C. Replicate Result A with a fresh seed.** Run `colab_mbpp_Qwen2.5-Coder-1.5B-Instruct_s1`: identical to Result A
+except seed 1 (different practice samples, training order and LoRA initialization; base exams are greedy, so the
+base model's answers should match Result A's).
+- **H8 (in-distribution, replicated):** seed 1's round 3 beats base on MBPP-test (net > 0, one-sided p < 0.05),
+  AND combined over seeds 0 and 1, 2 × min(p) < 0.05.
+- **H9 (transfer, replicated):** the same two conditions on HumanEval.
+- Decision: H8 and H9 hold → "replicated across 2 seeds at 1.5B". H9 fails → "the HumanEval transfer in Result A
+  did not replicate".
+
+**D. Separate scale from backend.** Run `colab_mbpp_Qwen2.5-Coder-0.5B-Instruct_s0`: the 0.5B model through the same
+T4 backend as Result A (vLLM fp16 sampling, fp16 training), seed 0.
+- **H10:** round 3 beats base on HumanEval (net > 0, one-sided p < 0.05).
+- Reading, fixed now: H10 fails while H9 holds → the transfer goes with scale, not with the backend. H10 holds → the
+  backend (or fp16 training) can produce transfer at 0.5B too, and "scale causes transfer" is not supported.
+- Also reported (no claim): MBPP gain at 0.5B on this backend, for comparison with the local 0.5B runs.
+
 ## Scaling up (free, one account per platform)
 
 `notebooks/forge_portable.ipynb` runs one 1.5B experiment on your own Colab T4 (`python -m ouroboros.forge.portable`
