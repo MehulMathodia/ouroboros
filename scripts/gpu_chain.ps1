@@ -36,6 +36,7 @@ $steps = @(
     @{ name = 'rep_s1';  exe = $fpy;     args = '-m ouroboros.forge --run rep_s1 --seed 1' },
     @{ name = 'rep_s2';  exe = $fpy;     args = '-m ouroboros.forge --run rep_s2 --seed 2' },
     @{ name = 'kod_s0';  exe = $fpy;     args = '-m ouroboros.forge.loop_kod --run kod_s0 --seed 0' },
+    @{ name = 'kod_s1';  exe = $fpy;     args = '-m ouroboros.forge.loop_kod --run kod_s1 --seed 1' },   # pre-registered H6/H7 (2026-12-11)
     @{ name = 'summary'; exe = $fpy;     args = '-m ouroboros.forge.summary' }   # full path: WMI-started processes may lack the user PATH
 )
 
