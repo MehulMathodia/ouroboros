@@ -318,6 +318,34 @@ not shown (candidates: self-distillation sharpening, style/format consistency th
 Raw files for seed 1 stayed on the Colab VM (the browser blocked the second automatic download); the numbers above
 were computed there with the same paired test.
 
+## Result B (2026-12-12): v2.1 second seed: in-distribution gain replicates, still no transfer
+
+Run `kod_s1` (seed 1, local GPU, same practice pool and held-out set as kod_s0; base exams identical).
+
+| Exam (round 3 vs base) | kod_s0 | kod_s1 (fresh seed) | combined, 2 × min p |
+|---|---|---|---|
+| KodCode held-out (298) | 41.6% → 45.6%, +33 / −21, p = 0.067 | 41.6% → **47.0%**, +33 / −17, **p = 0.016** | **0.033** |
+| HumanEval (164) | 57.3% → 56.7%, p = 0.66 | 57.3% → 55.5%, p = 0.78 | 1.00 |
+| MBPP-test (500) | 32.8% → 33.2%, p = 0.45 | 32.8% → 33.0%, p = 0.50 | 0.90 |
+
+**Pre-registered verdicts:** **H6 holds** (fresh seed, p = 0.016): practicing on KodCode improves KodCode. **H7
+fails**: no transfer to HumanEval or MBPP, in either seed. kod_s0's in-distribution gain (p = 0.067) was real but
+underpowered with 298 problems; the second seed settled it.
+
+## Summary of v2 so far (2026-12-12)
+
+| Model | Practice on | Seeds | In-distribution gain | Transfer to HumanEval | Needs the verifier? |
+|---|---|---|---|---|---|
+| 0.5B (local) | MBPP | 3 | **yes**, +3.8 to +4.4 pts (p = 0.010) | no | yes for MBPP (unverified gave +0) |
+| 0.5B (local) | KodCode | 2 | **yes**, +4.0 to +5.4 pts (p = 0.033) | no (MBPP also no) | not tested separately |
+| 1.5B (Colab T4) | MBPP | 2 | **yes**, +3.6 to +3.8 pts (p = 0.007) | **yes**, +6.7 pts (p = 0.003) | weakly for MBPP; **no** for the transfer |
+| 0.5B (Colab T4) | MBPP | 1, incomplete | (round 2: +3.4 pts) | (round 2: +1.3 pts) | H10 untested |
+
+**The claim this supports:** verified self-training reliably improves a small code model on the distribution it
+practices on, across model sizes, practice pools and seeds. At 0.5B nothing transfers. At 1.5B, gains transfer to
+HumanEval, but unverified self-training transfers about as well, so the transfer is not the verifier's doing.
+**Open:** whether the 1.5B transfer comes from scale or from the T4 backend (run D, H10).
+
 ## Run D (2026-12-12): incomplete, H10 not yet tested
 
 0.5B through the T4 backend, seed 0, same Colab VM as Result C. Colab disconnected the runtime ("due to inactivity

@@ -649,6 +649,11 @@ At this scale, self-training improves the distribution it practices on, and noth
 wrong answers before, not format errors. This is the first transfer signal, but it is one seed, and the bigger
 model also ran on a different backend, so "scale causes transfer" is a hypothesis for the next runs, not a finding.
 
+**Update 2026-12-12:** the 1.5B result replicated on a second seed (MBPP p = 0.007, HumanEval p = 0.003), but the
+unverified ablation also improved HumanEval in both seeds, so the transfer is not the verifier's doing. A second
+KodCode seed confirmed the 0.5B in-distribution gain (p = 0.016) and again showed no transfer. The full table is in
+V2_FORGE.md, "Summary of v2". The lesson in method: an ablation can change what a significant result *means*.
+
 **What is real**
 - An agent that chooses its own goals and works unattended for hours: 25 episodes, 12 tested skills, 25+
   lessons, its own notes.

@@ -14,8 +14,9 @@ statistics and an unverified-training ablation. Run it with `.forge-venv\Scripts
 points (32.8% → 36.6–37.2%; p = 0.010 combined, dependence-robust). Training on unverified samples gave nothing.
 HumanEval did not move. v2.1 practiced on 992 varied KodCode problems instead: still no transfer to MBPP or
 HumanEval (one seed).
-**At 1.5B (Colab T4, one seed, pre-registered):** MBPP 51.4% → 55.2% (p = 0.003) *and* HumanEval 69.5% → 76.2%
-(p = 0.002): the first sign of transfer. Suggestive, not replicated; scale and backend are confounded (V2_FORGE.md). Long GPU queues run detached via
+**At 1.5B (Colab T4, 2 seeds, pre-registered):** MBPP 51.4% → 55.0–55.2% (p = 0.007) *and* HumanEval 69.5% → 76.2%
+(p = 0.003): replicated transfer, but unverified self-training transfers about as well, so it isn't the verifier's
+doing. Whether it comes from scale or from the Colab backend is still open. Full table: V2_FORGE.md, "Summary of v2". Long GPU queues run detached via
 `scripts/gpu_chain.ps1` (see its header for start and stop).
 
 ## v1: the autonomous agent (`python -m ouroboros live`)
