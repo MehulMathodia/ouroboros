@@ -219,11 +219,19 @@ silent slowdown into an out-of-memory error.
 ## Scaling up (free, one account per platform)
 
 `notebooks/forge_portable.ipynb` runs one 1.5B experiment on your own Colab T4 (`python -m ouroboros.forge.portable`
-rebuilds it from the current code). Its vLLM path has **not yet run on a real T4**. A code review on 2026-12-11 found
+rebuilds it from the current code). **Smoke-tested on a real Colab T4 on 2026-12-11** (Qwen2.5-Coder-1.5B, `SMOKE = True`):
+`pip install vllm` worked on Colab's CUDA 13 runtime; vLLM sampled in fp16 on the T4; fp16 LoRA training ran;
+the merged model went to local disk; vLLM restarted cleanly after training (GPU memory back to 193 MiB between
+launches); the report was written. 17.7 minutes for the whole smoke run, most of it vLLM engine start-ups (about
+1.5 minutes each, two per exam). Results: `runs/forge/colab_smoke_1.5b/`. **Not shown:** how long a full run takes,
+and whether it fits a free Colab session; memory at full scale (500-problem exams, ~1,000 training pairs); and
+resuming via Google Drive after a disconnect (the smoke test ran with `USE_DRIVE = False`). A code review on 2026-12-11 found
 and fixed two bugs it would have hit: merged models were saved under `runs/`, which the notebook links to Google
 Drive (about 12 GB per run, against Drive's 15 GB free tier), and vLLM could refuse to start after a training step
 because the training process still held GPU memory. A CPU test with a stand-in for vLLM checked the plumbing; a
-merge of a real adapter matched the unmerged model (max logit difference 0.010). Run it with `SMOKE = True` first.
+merge of a real adapter matched the unmerged model (max logit difference 0.010). A smoke-test bug was also fixed
+afterwards: the experiment's output was block-buffered, so the notebook's "live progress" showed nothing until the
+end (`PYTHONUNBUFFERED=1` now).
 
 The local pilot uses a 0.5B model on your 8GB GPU. To scale:
 - A Kaggle T4 (16GB) fits a 1.5B–3B model with LoRA, and vLLM (Linux) samples about 10× faster than

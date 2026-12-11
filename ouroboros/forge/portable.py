@@ -69,7 +69,8 @@ print(subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=c
 run = f"{'smoke' if SMOKE else 'colab'}_{EXPERIMENT}_{MODEL.split('/')[-1]}_s{SEED}"
 cmd = [sys.executable, "-m", "ouroboros.forge.kaggle_exp", "--run", run, "--kind", EXPERIMENT, "--model", MODEL,
        "--seed", str(SEED), "--iterations", str(ITERATIONS)] + (["--smoke"] if SMOKE else [])
-env = dict(os.environ, PYTHONPATH=W, TOKENIZERS_PARALLELISM="false", HF_HUB_DISABLE_PROGRESS_BARS="1")
+env = dict(os.environ, PYTHONPATH=W, TOKENIZERS_PARALLELISM="false", HF_HUB_DISABLE_PROGRESS_BARS="1",
+           PYTHONUNBUFFERED="1")   # a piped child buffers its output; without this, "live progress" arrives in chunks
 p = subprocess.Popen(cmd, cwd=W, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 for line in p.stdout:          # live progress
     if "Loading weights" not in line:
