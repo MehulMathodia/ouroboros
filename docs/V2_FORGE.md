@@ -337,7 +337,7 @@ underpowered with 298 problems; the second seed settled it.
 | Model | Practice on | Seeds | In-distribution gain | Transfer to HumanEval | Needs the verifier? |
 |---|---|---|---|---|---|
 | 0.5B (local) | MBPP | 3 | **yes**, +3.8 to +4.4 pts (p = 0.010) | no | yes for MBPP (unverified gave +0) |
-| 0.5B (local) | KodCode | 2 | **yes**, +4.0 to +5.4 pts (p = 0.033) | no (MBPP also no) | not tested separately |
+| 0.5B (local) | KodCode | 2 | **yes**, +4.0 to +5.4 pts (p = 0.033) | no (MBPP also no) | yes for KodCode (exploratory, see below) |
 | 1.5B (Colab T4) | MBPP | 2 | **yes**, +3.6 to +3.8 pts (p = 0.007) | **yes**, +6.7 pts (p = 0.003) | weakly for MBPP; **no** for the transfer |
 | 0.5B (Colab T4) | MBPP | 1, incomplete | (round 2: +3.4 pts) | (round 2: +1.3 pts) | H10 untested |
 
@@ -345,6 +345,20 @@ underpowered with 298 problems; the second seed settled it.
 practices on, across model sizes, practice pools and seeds. At 0.5B nothing transfers. At 1.5B, gains transfer to
 HumanEval, but unverified self-training transfers about as well, so the transfer is not the verifier's doing.
 **Open:** whether the 1.5B transfer comes from scale or from the T4 backend (run D, H10).
+
+**Correction (2026-12-14): the KodCode runs did include the unverified ablation.** The table above first said "not
+tested separately"; the round-1 unverified exams were in both runs' files all along. Exploratory (no hypothesis was
+registered for it), recomputed with `scripts/results.py` data:
+
+| Round 1, KodCode held-out (298) | base | unverified | verified | verified vs unverified, one-sided p |
+|---|---|---|---|---|
+| kod_s0 | 41.6% | 38.9% (+12 / −20) | 44.6% (+23 / −14) | +28 / −11, p = 0.005 |
+| kod_s1 | 41.6% | 38.3% (+13 / −23) | 43.3% (+16 / −11) | +27 / −12, p = 0.012 |
+
+On KodCode, training on unchecked samples made the 0.5B model *worse* in both seeds, and verified training beat it.
+Same direction on HumanEval in both seeds (verified vs unverified +16 / −6 and +16 / −4), mostly because unverified
+training lowered HumanEval (57.3% → 52.4% and 51.8%). So at 0.5B the verifier clearly matters; at 1.5B it matters
+little for MBPP and not at all for the HumanEval transfer.
 
 ## Run D (2026-12-12): incomplete, H10 not yet tested
 

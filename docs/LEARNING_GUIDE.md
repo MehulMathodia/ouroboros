@@ -654,6 +654,22 @@ unverified ablation also improved HumanEval in both seeds, so the transfer is no
 KodCode seed confirmed the 0.5B in-distribution gain (p = 0.016) and again showed no transfer. The full table is in
 V2_FORGE.md, "Summary of v2". The lesson in method: an ablation can change what a significant result *means*.
 
+**Update 2026-12-14 (final v1 numbers, public write-up):** v1 finished its last session at Level 0, **−1.09 ± 1.48**
+over 5 no-learning runs, after 52 episodes and 12 exams. A re-check of the v2 data found that the KodCode runs had
+the unverified ablation all along (the summary table said "not tested"). There, unverified training made the 0.5B
+model *worse* (KodCode held-out 41.6% → 38.9% and 38.3%), so at 0.5B the verifier clearly matters (exploratory;
+V2_FORGE.md, "Correction"). For the public repo:
+- `docs/results/v2_passbits.json` holds every exam's per-problem pass/fail, exported from the git-ignored `runs/`
+  by `scripts/results.py export`. `python scripts/results.py check` recomputes every paired test from it with the
+  standard library alone, so a reader can verify the tables without rerunning anything.
+- `scripts/make_figure.py` draws `docs/figures/v2_results.png` from the same file.
+- The README now leads with results; the old v1 and v0 sections moved verbatim to `docs/V1_AGENT.md` and
+  `docs/V0_SCAFFOLD.md`.
+
+Lesson: **export the evidence, not only the conclusions.** A results table is a claim; the per-problem bits are
+what let someone else (or you, two days later) check it. Writing the export is also how the missed KodCode ablation
+turned up.
+
 **What is real**
 - An agent that chooses its own goals and works unattended for hours: 25 episodes, 12 tested skills, 25+
   lessons, its own notes.
