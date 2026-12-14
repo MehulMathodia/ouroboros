@@ -48,7 +48,7 @@ hypothesis with its verdict: [docs/V2_FORGE.md](docs/V2_FORGE.md).
   vLLM, fp16 vs local bf16). Run D separates the two; it is pre-registered and still pending.
 
 **How it was kept honest**
-- Hypotheses and decision rules were committed to git before each run (for example `7919e38`, `7e398f5`). Git
+- Hypotheses and decision rules were committed to git before each run (for example `dc9a50e`, `cf29b00`). Git
   timestamps are self-reported, and the first replication's hypotheses were written before the run but committed
   after it; the first commit message says so.
 - Per-problem paired tests instead of comparing percentages; an ablation that trains on unchecked samples; fresh
