@@ -564,6 +564,7 @@ Windows signal 0 is `CTRL_C_EVENT` and would interrupt the process. `_pid_alive`
 | 30 | A Colab run died 6 minutes in and was lost | The Colab session reset (19:55 UTC), cause unknown; with Drive off, nothing on the VM survives | Restarted from scratch; don't touch the browser session during runs | A free VM is disposable: anything not copied off it is gone |
 | 31 | A finished run's results never reached the laptop | The notebook's second automatic download was blocked by the browser | Computed the pre-registered tests on the VM itself and recorded them | Plan how results leave the machine before the run, not after |
 | 32 | Run D died in its last exam; then no GPU at all | Colab disconnects runtimes it considers idle, and the free T4 quota (~4.5 h used that day) ran out | Exams now also log per-problem pass/fail strings, which the autosaved notebook output preserves | Free compute has three limits: session length, idle time and daily quota. Design for all three |
+| 33 | The same base model scored 58.5% and then 59.1% on HumanEval in two Colab runs, with greedy decoding | vLLM's fp16 kernels aren't bit-reproducible: batching and kernel choice change rounding, and a near-tie between two tokens can flip | Nothing to fix; every test compares models *within* one run (paired), so it can't bias a result | "Greedy" doesn't mean "deterministic" on GPUs. Never compare single-problem differences across runs |
 
 Bugs 13, 14 and 17 were found by **looking at the evidence instead of trusting the system's own output.** The
 system said "Level 2", "out of quota" and "sandboxed". All three were wrong.
@@ -665,6 +666,17 @@ V2_FORGE.md, "Correction"). For the public repo:
 - `scripts/make_figure.py` draws `docs/figures/v2_results.png` from the same file.
 - The README now leads with results; the old v1 and v0 sections moved verbatim to `docs/V1_AGENT.md` and
   `docs/V0_SCAFFOLD.md`.
+
+**Result D (2026-12-15), the last pre-registered test:** the 0.5B model on the same Colab T4 setup as the 1.5B runs
+did not transfer significantly to HumanEval (+3.0 points, +14 / −9, p = 0.20), so H10 fails and, by the rule
+written in advance, the 1.5B transfer goes with model size. It did drift upward, though, so a smaller contribution
+from the setup isn't ruled out (one seed). On MBPP, checked training beat unchecked by +32 / −7 problems at round 1,
+the clearest verifier effect in the project. Two practical lessons from running it:
+- The notebook's last cell auto-downloaded `results.zip`. Downloads to someone's machine need their OK, so it was
+  removed before the run and the file was fetched afterwards, once approved. Brave left the download as a `.tmp`
+  file awaiting confirmation; its size matched exactly and `zipfile.testzip()` passed, so the copy was used.
+- Releasing the runtime ("Disconnect and delete runtime") as soon as results are off the VM stops the free GPU
+  quota from draining.
 
 Lesson: **export the evidence, not only the conclusions.** A results table is a claim; the per-problem bits are
 what let someone else (or you, two days later) check it. Writing the export is also how the missed KodCode ablation

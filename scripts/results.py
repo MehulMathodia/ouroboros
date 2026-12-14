@@ -29,6 +29,8 @@ RUN_INFO = {
     "kod_s1": ("kod_s1", M05, 1, "kodcode", "local RTX 5060, HF bf16", "yes (H6, H7)"),
     "colab15_s0": ("colab_15b/colab_mbpp_Qwen2.5-Coder-1.5B-Instruct_s0", M15, 0, "mbpp", "Colab T4, vLLM + fp16",
                    "yes (H3-H5)"),
+    "colab05_s0": ("colab_05b_t4/colab_mbpp_Qwen2.5-Coder-0.5B-Instruct_s0", M05, 0, "mbpp", "Colab T4, vLLM + fp16",
+                   "yes (H10)"),
 }
 
 # Run C (1.5B, seed 1): the raw files stayed on the Colab VM, so only the paired counts computed there exist.

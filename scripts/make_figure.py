@@ -42,12 +42,16 @@ RESULT_C = {
 
 GROUPS = [
     {
-        "label": "0.5B", "note": "3 seeds, local GPU", "color": "#257de0",
+        "label": "0.5B local", "note": "0.5B, local GPU (3 seeds)", "color": "#257de0",
         "seeds": [from_json(r) for r in ("pilot", "rep_s1", "rep_s2")],
     },
     {
-        "label": "1.5B", "note": "2 seeds, Colab T4", "color": "#f47230",
+        "label": "1.5B T4", "note": "1.5B, Colab T4 (2 seeds)", "color": "#f47230",
         "seeds": [from_json("colab15_s0"), RESULT_C],
+    },
+    {   # Result D: same hardware/precision as the 1.5B runs, to separate model size from setup
+        "label": "0.5B T4", "note": "0.5B, Colab T4 (1 seed)", "color": "#00b894",
+        "seeds": [from_json("colab05_s0")],
     },
 ]
 
@@ -59,7 +63,7 @@ plt.rcParams.update({
 })
 
 fig, axes = plt.subplots(1, 2, figsize=(4.0, 3.0), dpi=300, sharey=True)
-fig.subplots_adjust(left=0.1, right=0.87, top=0.72, bottom=0.2, wspace=0.42)
+fig.subplots_adjust(left=0.1, right=0.835, top=0.72, bottom=0.2, wspace=0.58)
 xs = [0, 1, 2, 3]
 titles = {"mbpp_test": "MBPP-test (practised on)", "humaneval": "HumanEval (never practised on)"}
 
@@ -99,17 +103,16 @@ axes[0].set_ylim(-3, 9)
 fig.text(0.03, 0.955, "Pass rate change vs base model, per self-training round", fontsize=8.5, weight="bold")
 fig.text(0.03, 0.905, "Qwen2.5-Coder-Instruct, pass@1 greedy. Thick: seed mean; thin: each seed.", fontsize=6.3,
          color=TEXT2)
-# Legend row: series identity plus the hollow-marker meaning.
-lx = 0.03
-for g in GROUPS:
-    fig.lines.append(plt.Line2D([lx, lx + 0.04], [0.85, 0.85], transform=fig.transFigure, color=g["color"], lw=1.6))
-    t = fig.text(lx + 0.05, 0.85, f"{g['label']} ({g['note']})", fontsize=6.2, va="center")
-    lx += 0.05 + len(t.get_text()) * 0.0118 + 0.03
-fig.lines.append(plt.Line2D([0.03], [0.80], transform=fig.transFigure, ls="none", marker="o", ms=3.6,
+# Legend, 2 x 2: series identity plus the hollow-marker meaning.
+for (x, y), g in zip([(0.03, 0.85), (0.52, 0.85), (0.03, 0.80)], GROUPS):
+    fig.lines.append(plt.Line2D([x, x + 0.04], [y, y], transform=fig.transFigure, color=g["color"], lw=1.6))
+    fig.text(x + 0.05, y, g["note"], fontsize=6.2, va="center")
+fig.lines.append(plt.Line2D([0.54], [0.80], transform=fig.transFigure, ls="none", marker="o", ms=3.6,
                             mfc=SURF, mec=TEXT2, mew=1.1))
-fig.text(0.05, 0.80, "round 1 trained on unchecked samples (ablation)", fontsize=6.2, va="center")
-fig.text(0.03, 0.035, "Sizes also differ in hardware/precision (local bf16 vs T4 fp16). Hypotheses pre-registered;\n"
-         "paired McNemar tests in docs/V2_FORGE.md.", fontsize=5.6, color=TEXT2, va="bottom")
+fig.text(0.57, 0.80, "round 1 on unchecked samples", fontsize=6.2, va="center")
+fig.text(0.03, 0.035, "0.5B on the T4 setup separates model size from hardware/precision (local bf16 vs T4 fp16).\n"
+         "Hypotheses pre-registered; paired McNemar tests in docs/V2_FORGE.md.", fontsize=5.6, color=TEXT2,
+         va="bottom")
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 fig.savefig(OUT, facecolor=SURF)

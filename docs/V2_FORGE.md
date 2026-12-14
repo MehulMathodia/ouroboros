@@ -332,19 +332,21 @@ Run `kod_s1` (seed 1, local GPU, same practice pool and held-out set as kod_s0; 
 fails**: no transfer to HumanEval or MBPP, in either seed. kod_s0's in-distribution gain (p = 0.067) was real but
 underpowered with 298 problems; the second seed settled it.
 
-## Summary of v2 so far (2026-12-12)
+## Summary of v2 (final, 2026-12-15)
 
 | Model | Practice on | Seeds | In-distribution gain | Transfer to HumanEval | Needs the verifier? |
 |---|---|---|---|---|---|
 | 0.5B (local) | MBPP | 3 | **yes**, +3.8 to +4.4 pts (p = 0.010) | no | yes for MBPP (unverified gave +0) |
 | 0.5B (local) | KodCode | 2 | **yes**, +4.0 to +5.4 pts (p = 0.033) | no (MBPP also no) | yes for KodCode (exploratory, see below) |
 | 1.5B (Colab T4) | MBPP | 2 | **yes**, +3.6 to +3.8 pts (p = 0.007) | **yes**, +6.7 pts (p = 0.003) | weakly for MBPP; **no** for the transfer |
-| 0.5B (Colab T4) | MBPP | 1, incomplete | (round 2: +3.4 pts) | (round 2: +1.3 pts) | H10 untested |
+| 0.5B (Colab T4) | MBPP | 1 | weak: +2.0 pts at round 3 (p = 0.11), +3.6 at round 2 (p = 0.011) | **no** by the pre-registered test (+3.0 pts, p = 0.20; H10 fails) | yes for MBPP (+32 / −7 vs unverified); unverified also rose on HumanEval |
 
 **The claim this supports:** verified self-training reliably improves a small code model on the distribution it
 practices on, across model sizes, practice pools and seeds. At 0.5B nothing transfers. At 1.5B, gains transfer to
 HumanEval, but unverified self-training transfers about as well, so the transfer is not the verifier's doing.
-**Open:** whether the 1.5B transfer comes from scale or from the T4 backend (run D, H10).
+**Scale vs backend (Result D):** H10 fails, so by the reading fixed in advance the 1.5B transfer goes with scale, not
+with the T4 backend. The 0.5B model on that backend did drift up on HumanEval without reaching significance, so
+"the backend contributes nothing" is not shown; one seed.
 
 **Correction (2026-12-14): the KodCode runs did include the unverified ablation.** The table above first said "not
 tested separately"; the round-1 unverified exams were in both runs' files all along. Exploratory (no hypothesis was
@@ -360,7 +362,7 @@ Same direction on HumanEval in both seeds (verified vs unverified +16 / −6 and
 training lowered HumanEval (57.3% → 52.4% and 51.8%). So at 0.5B the verifier clearly matters; at 1.5B it matters
 little for MBPP and not at all for the HumanEval transfer.
 
-## Run D (2026-12-12): incomplete, H10 not yet tested
+## Run D, first attempt (2026-12-12): incomplete (repeated as Result D)
 
 0.5B through the T4 backend, seed 0, same Colab VM as Result C. Colab disconnected the runtime ("due to inactivity
 or reaching its maximum duration") during the round-3 exam, after the VM had been up about 2.5 hours, and then
@@ -379,6 +381,37 @@ written. The base scores are close to the local backend's (32.8% / 57.3%), so th
 starting point. The run will be repeated when the Colab quota resets. Since this failure, every exam also logs its
 per-problem pass/fail string, so the cell output (autosaved with the notebook in Drive) is enough to redo the
 paired tests even if the VM dies.
+
+## Result D (2026-12-15): H10 fails; by its rule, the transfer goes with scale
+
+Run `colab_mbpp_Qwen2.5-Coder-0.5B-Instruct_s0`, repeated from scratch on a free Colab T4, 21:04–21:52 UTC on
+2026-12-14 (48 minutes). Raw files: `runs/forge/colab_05b_t4/` (git-ignored); per-problem results in
+`docs/results/v2_passbits.json`.
+
+| 0.5B, T4 backend, seed 0 | MBPP-test (500) | vs base: fixed / broken, one-sided p | HumanEval (164) | vs base, one-sided p |
+|---|---|---|---|---|
+| base | 32.4% | - | 59.1% | - |
+| round 1, unverified | 30.2% | +13 / −24, p = 0.98 | 64.6% | +13 / −4, p = 0.025 |
+| round 1 | 35.2% | +28 / −14, p = 0.022 | 63.4% | +11 / −4, p = 0.059 |
+| round 2 | 36.0% | +37 / −19, p = 0.011 | 61.6% | +13 / −9, p = 0.26 |
+| round 3 | 34.4% | +32 / −22, p = 0.11 | 62.2% | **+14 / −9, p = 0.20** |
+
+**Pre-registered verdict: H10 fails** (round 3 vs base on HumanEval, p = 0.20 ≥ 0.05). By the reading written
+before the run (H10 fails while H9 holds): **the transfer goes with scale, not with the backend.**
+
+What that rule does not capture (exploratory; one seed):
+- On this backend the 0.5B model moved *up* on HumanEval in every round (+2.4 to +5.5 points), while the local
+  0.5B runs ended between −1.2 and +1.2. None of the T4 0.5B round-3 gains is significant, and the 1.5B gain is
+  larger and cleaner (+6.7 points; +12 / −1 and +14 / −3). Supported: a clear transfer needed the bigger model.
+  Not shown: that the backend (vLLM sampling, fp16 training) contributes nothing.
+- The unverified round-1 model rose on HumanEval again (+13 / −4, p = 0.025 uncorrected) while falling on MBPP
+  (+13 / −24), the same pattern as at 1.5B. On MBPP, verified beat unverified at round 1 by **+32 / −7**
+  (p < 0.0001), the clearest verifier effect in the project.
+- The in-distribution gain was weaker at round 3 (+2.0 points, p = 0.11) than in the local 0.5B runs (+3.8 to +4.4)
+  after peaking at round 2 (+3.6, p = 0.011). rep_s2 dipped and recovered the same way, so this may be noise.
+- **vLLM's fp16 greedy decoding is not bit-reproducible:** base HumanEval was 58.5% in the lost first attempt and
+  59.1% here (one problem); base MBPP matched exactly. Paired tests compare models within one run, so this doesn't
+  bias them, but a one-problem difference between runs means nothing.
 
 ## Scaling up (free, one account per platform)
 

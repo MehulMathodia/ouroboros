@@ -23,7 +23,7 @@ same number of *unchecked* samples.
 | 0.5B (local GPU) | MBPP | 3 | **+3.8 to +4.4 pts** (32.8% → 36.6–37.2%), p = 0.010 | none (−1.2 to +1.2) | +0 on MBPP; checked beat it in 3 of 3 seeds |
 | 0.5B (local GPU) | KodCode (992 varied problems) | 2 | **+4.0 to +5.4 pts** (41.6% → 45.6–47.0%), p = 0.033 | none (MBPP none either) | *hurt* KodCode (−2.7, −3.4 pts); exploratory |
 | 1.5B (Colab T4) | MBPP | 2 | **+3.6 to +3.8 pts** (51.4% → 55.0–55.2%), p = 0.007 | **+6.7 pts** (69.5% → 76.2%, both seeds), p = 0.003 | transfers too (+8/−3, +9/−0 problems) |
-| 0.5B (Colab T4) | MBPP | 1 | pending (run D) | pending: does the transfer come from size or from the T4 setup? | |
+| 0.5B (Colab T4) | MBPP | 1 | +2.0 pts at round 3 (p = 0.11; +3.6 at round 2) | **no** by the pre-registered test (+3.0 pts, p = 0.20) | −2.2 on MBPP (checked beat it by +32/−7 problems); rose on HumanEval |
 
 p-values: one-sided exact McNemar on paired per-problem results, combined over seeds as 2 × min p (the seeds share
 the same base-model exam, so they aren't independent). Full tables, per-round numbers and every pre-registered
@@ -31,10 +31,12 @@ hypothesis with its verdict: [docs/V2_FORGE.md](docs/V2_FORGE.md).
 
 **What this shows**
 - Training on its own checked solutions improves a small code model on the distribution it practises on. This held
-  across 2 model sizes, 2 practice pools and 7 runs (3 + 2 + 2 seeds); the confirming runs were pre-registered.
+  across 2 model sizes and 2 practice pools: the round-3 score rose in all 8 runs, clearly when seeds are combined
+  (the single 0.5B run on Colab was weaker: +2.0 points, p = 0.11). The confirming runs were pre-registered.
 - At 0.5B nothing transfers, and the checking matters: unchecked training gave nothing on MBPP and made KodCode worse.
 - At 1.5B the gain carries over to HumanEval: 12–14 more problems solved out of 164. In seed 0, 11 of the 12 newly
-  solved problems were wrong answers that became right, not formatting fixes.
+  solved problems were wrong answers that became right, not formatting fixes. The same 0.5B setup on the same
+  hardware didn't transfer significantly, which points to model size.
 
 **What it doesn't show**
 - **That the checker causes the transfer.** At 1.5B, one round of training on *unchecked* samples also raised
@@ -44,8 +46,10 @@ hypothesis with its verdict: [docs/V2_FORGE.md](docs/V2_FORGE.md).
   carefully controlled replication with an ablation, not a new technique.
 - **Large or general effects.** Gains are 4–7 points on public benchmarks the models may have seen in pretraining
   (not checked), with 2–3 seeds per setting.
-- **Whether size alone explains the transfer.** The 1.5B runs also used different hardware and precision (T4,
-  vLLM, fp16 vs local bf16). Run D separates the two; it is pre-registered and still pending.
+- **That the hardware setup plays no part.** The 1.5B runs also used different hardware and precision (Colab T4,
+  vLLM, fp16) than the local 0.5B runs. A pre-registered control ran the 0.5B model on the T4 setup: no significant
+  HumanEval transfer (+3.0 points, p = 0.20), so by the rule fixed in advance the transfer goes with model size.
+  But that 0.5B model did drift up on HumanEval, so a smaller contribution from the setup isn't ruled out (one seed).
 
 **How it was kept honest**
 - Hypotheses and decision rules were committed to git before each run (for example `dc9a50e`, `cf29b00`). Git
@@ -101,5 +105,5 @@ docs/               V2_FORGE.md (all v2 results), V1_AGENT.md, V0_SCAFFOLD.md, L
 scripts/            results export/check, figure, Windows run management
 ```
 
-[docs/LEARNING_GUIDE.md](docs/LEARNING_GUIDE.md) explains every part of the system and the 32 bugs hit along the
+[docs/LEARNING_GUIDE.md](docs/LEARNING_GUIDE.md) explains every part of the system and the 33 bugs hit along the
 way, with what each taught. Built with Claude Code as an AI pair programmer; commits are co-authored accordingly.
